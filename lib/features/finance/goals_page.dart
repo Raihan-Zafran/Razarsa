@@ -146,36 +146,37 @@ class GoalsPage extends StatelessWidget {
   }
 
   Future<void> _addGoal(BuildContext context, AppStore store) async {
-    final name = TextEditingController();
-    final amount = TextEditingController();
-    final ok = await showZDialog<bool>(
+    final res = await showZDialog<(String, String)>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Target baru')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: tr('Nama target'))),
-          const SizedBox(height: 8),
-          TextField(
-            controller: amount,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, ThousandsFormatter()],
-            decoration: InputDecoration(labelText: tr('Jumlah yang dibutuhkan'), prefixText: '$currencySymbol '),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Batal'))),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Simpan'))),
-        ],
+      builder: (c) => TextCtrlScope(
+        initial: const ['', ''],
+        builder: (c, ctrls) => AlertDialog(
+          title: Text(tr('Target baru')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: ctrls[0], autofocus: true, decoration: InputDecoration(labelText: tr('Nama target'))),
+            const SizedBox(height: 8),
+            TextField(
+              controller: ctrls[1],
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, ThousandsFormatter()],
+              decoration: InputDecoration(labelText: tr('Jumlah yang dibutuhkan'), prefixText: '$currencySymbol '),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+            FilledButton(onPressed: () => Navigator.pop(c, (ctrls[0].text, ctrls[1].text)), child: Text(tr('Simpan'))),
+          ],
+        ),
       ),
     );
-    if (ok != true || !context.mounted) return;
-    final target = parseAmount(amount.text) ?? 0;
-    if (name.text.trim().isEmpty || target <= 0) {
+    if (res == null || !context.mounted) return;
+    final target = parseAmount(res.$2) ?? 0;
+    if (res.$1.trim().isEmpty || target <= 0) {
       showZToast(context, tr('Nama dan jumlah target harus diisi'));
       return;
     }
-    store.addGoal(name.text, target);
-    showZToast(context, trf('Target "{0}" dibuat', [name.text.trim()]));
+    store.addGoal(res.$1, target);
+    showZToast(context, trf('Target "{0}" dibuat', [res.$1.trim()]));
   }
 }
 
@@ -318,66 +319,69 @@ class _GoalCard extends StatelessWidget {
   /// Nominal diketik dengan titik ribuan, Enter = Tambah, ada pilihan cepat; kalau kosong ada pesannya
   /// (dulu tombol Tambah diam saja tanpa nominal, dan petunjuk "100000" terlihat seperti isian).
   Future<void> _addSaving(BuildContext context, AppStore store) async {
-    final ctrl = TextEditingController();
     final left = goal.target - goal.saved;
     // Positif = tambah, negatif = kurangi, null = batal.
     final v = await showZDialog<int>(
       context: context,
-      builder: (c) {
-        String? error;
-        return StatefulBuilder(builder: (c, set) {
-          final z = ZColors.of(c);
-          void submit(bool add) {
-            final n = parseAmount(ctrl.text);
-            if (n == null || n <= 0) {
-              set(() => error = tr('Isi nominal dulu'));
-              return;
+      builder: (c) => TextCtrlScope(
+        initial: const [''],
+        builder: (c, ctrls) {
+          final ctrl = ctrls[0];
+          String? error;
+          return StatefulBuilder(builder: (c, set) {
+            final z = ZColors.of(c);
+            void submit(bool add) {
+              final n = parseAmount(ctrl.text);
+              if (n == null || n <= 0) {
+                set(() => error = tr('Isi nominal dulu'));
+                return;
+              }
+              Navigator.pop(c, add ? n : -n);
             }
-            Navigator.pop(c, add ? n : -n);
-          }
 
-          void quick(int n) {
-            final now = parseAmount(ctrl.text) ?? 0;
-            final text = dots(now + n);
-            ctrl.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
-            set(() => error = null);
-          }
+            void quick(int n) {
+              final now = parseAmount(ctrl.text) ?? 0;
+              final text = dots(now + n);
+              ctrl.value = TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+              set(() => error = null);
+            }
 
-          return AlertDialog(
-            title: Text(trf('Setor ke {0}', [goal.name])),
-            content: SizedBox(
-              width: 380,
-              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(trf('Tabungan saat ini {0} · kurang {1}', [rp(goal.saved), rp(left < 0 ? 0 : left)]), style: TextStyle(fontSize: 13, color: z.muted)),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: ctrl,
-                  autofocus: true,
-                  keyboardType: TextInputType.number,
-                  textInputAction: TextInputAction.done,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly, ThousandsFormatter()],
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                  onChanged: (_) {
-                    if (error != null) set(() => error = null);
-                  },
-                  onSubmitted: (_) => submit(true),
-                  decoration: InputDecoration(prefixText: '$currencySymbol ', hintText: '0', errorText: error),
-                ),
-                const SizedBox(height: 10),
-                Wrap(spacing: 8, runSpacing: 4, children: [
-                  for (final n in const [50000, 100000, 500000, 1000000])
-                    ZChip(label: '+${rpShort(n)}', selected: false, onTap: () => quick(n)),
+            return AlertDialog(
+              title: Text(trf('Setor ke {0}', [goal.name])),
+              content: SizedBox(
+                width: 380,
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(trf('Tabungan saat ini {0} · kurang {1}', [rp(goal.saved), rp(left < 0 ? 0 : left)]), style: TextStyle(fontSize: 13, color: z.muted)),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: ctrl,
+                    autofocus: true,
+                    keyboardType: TextInputType.number,
+                    textInputAction: TextInputAction.done,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, ThousandsFormatter()],
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                    onChanged: (_) {
+                      if (error != null) set(() => error = null);
+                    },
+                    onSubmitted: (_) => submit(true),
+                    decoration: InputDecoration(prefixText: '$currencySymbol ', hintText: '0', errorText: error),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 4, children: [
+                    for (final n in const [50000, 100000, 500000, 1000000])
+                      ZChip(label: '+${rpShort(n)}', selected: false, onTap: () => quick(n)),
+                  ]),
                 ]),
-              ]),
-            ),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
-              if (goal.saved > 0) TextButton(onPressed: () => submit(false), child: Text(tr('Kurangi'))),
-              FilledButton(onPressed: () => submit(true), child: Text(tr('Tambah'))),
-            ],
-          );
-        });
-      },
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+                if (goal.saved > 0) TextButton(onPressed: () => submit(false), child: Text(tr('Kurangi'))),
+                FilledButton(onPressed: () => submit(true), child: Text(tr('Tambah'))),
+              ],
+            );
+          });
+        },
+      ),
     );
     if (v == null || v == 0 || !context.mounted) return;
     if (v > 0) {
@@ -420,32 +424,33 @@ class _GoalCard extends StatelessWidget {
   }
 
   Future<void> _edit(BuildContext context, AppStore store) async {
-    final name = TextEditingController(text: goal.name);
-    final amount = TextEditingController(text: dots(goal.target));
-    final ok = await showZDialog<bool>(
+    final res = await showZDialog<(String, String)>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Ubah target')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, autofocus: true, decoration: InputDecoration(labelText: tr('Nama target'))),
-          const SizedBox(height: 8),
-          TextField(
-            controller: amount,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly, ThousandsFormatter()],
-            decoration: InputDecoration(labelText: tr('Jumlah yang dibutuhkan'), prefixText: '$currencySymbol '),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Batal'))),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Simpan'))),
-        ],
+      builder: (c) => TextCtrlScope(
+        initial: [goal.name, dots(goal.target)],
+        builder: (c, ctrls) => AlertDialog(
+          title: Text(tr('Ubah target')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: ctrls[0], autofocus: true, decoration: InputDecoration(labelText: tr('Nama target'))),
+            const SizedBox(height: 8),
+            TextField(
+              controller: ctrls[1],
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, ThousandsFormatter()],
+              decoration: InputDecoration(labelText: tr('Jumlah yang dibutuhkan'), prefixText: '$currencySymbol '),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+            FilledButton(onPressed: () => Navigator.pop(c, (ctrls[0].text, ctrls[1].text)), child: Text(tr('Simpan'))),
+          ],
+        ),
       ),
     );
-    if (ok != true || !context.mounted) return;
-    final target = parseAmount(amount.text);
+    if (res == null || !context.mounted) return;
+    final target = parseAmount(res.$2);
     // Isian kosong bukan "tidak berubah": keduanya wajib diisi.
-    final done = target != null && store.editGoal(goal.id, name: name.text, target: target);
+    final done = target != null && store.editGoal(goal.id, name: res.$1, target: target);
     showZToast(context, done ? tr('Target diperbarui') : tr('Nama dan jumlah target harus diisi'));
   }
 

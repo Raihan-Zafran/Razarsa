@@ -243,19 +243,22 @@ class _AddTransactionPageState extends State<AddTransactionPage> {
           ZChip(
             label: tr('Kemarin'),
             selected: isYesterday,
-            onTap: () => setState(() => _date = DateTime.now().subtract(const Duration(days: 1))),
+            onTap: () => setState(() => _date = addDays(DateTime.now(), -1)),
           ),
           ZChip(
             label: !isToday && !isYesterday ? DateFormat('d MMM y', 'id_ID').format(_date) : tr('Pilih tanggal'),
             selected: !isToday && !isYesterday,
             onTap: () async {
+              final first = DateTime(2020);
+              final last = DateTime.now();
+              final init = _date.isBefore(first) ? first : (_date.isAfter(last) ? last : _date);
               final d = await showDatePicker(
                 context: context,
-                initialDate: _date,
-                firstDate: DateTime(2020),
-                lastDate: DateTime.now(),
+                initialDate: init,
+                firstDate: first,
+                lastDate: last,
               );
-              if (d != null) setState(() => _date = d);
+              if (d != null && mounted) setState(() => _date = d);
             },
           ),
         ]),

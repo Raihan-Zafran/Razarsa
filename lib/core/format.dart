@@ -51,10 +51,17 @@ String rpShort(num n) {
 
 DateTime dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// Tambah/kurangi hari kalender dengan aman terhadap pergeseran jam (DST).
+DateTime addDays(DateTime d, int days) => DateTime(d.year, d.month, d.day + days);
+
+/// Selisih hari kalender (b - a) dengan aman terhadap DST.
+int calendarDaysBetween(DateTime a, DateTime b) =>
+    DateTime.utc(b.year, b.month, b.day).difference(DateTime.utc(a.year, a.month, a.day)).inDays;
+
 /// "Hari ini", "Kemarin", "Besok", atau "3 November 2026".
 String dayLabel(DateTime d, {DateTime? now}) {
   final today = dayOnly(now ?? DateTime.now());
-  final diff = today.difference(dayOnly(d)).inDays;
+  final diff = calendarDaysBetween(d, today);
   if (diff == 0) return tr('Hari ini');
   if (diff == 1) return tr('Kemarin');
   if (diff == -1) return tr('Besok');

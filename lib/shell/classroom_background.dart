@@ -430,6 +430,7 @@ class _FrontPainter extends CustomPainter {
         ]),
       )..layout(maxWidth: 200);
       tp.paint(canvas, const Offset(28, 108));
+      tp.dispose();
     } else {
       final stroke = Paint()
         ..style = PaintingStyle.stroke

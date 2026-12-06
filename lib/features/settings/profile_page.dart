@@ -176,13 +176,15 @@ class ProfilePage extends StatelessWidget {
         const SizedBox(height: 22),
         SectionTitle(tr('Ringkasan per Mode')),
         const SizedBox(height: 10),
-        GridView.count(
-          crossAxisCount: 2,
+        GridView(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.45,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            mainAxisExtent: scaledHeight(context, 118),
+          ),
           children: [
             for (final m in kModes)
               _ModeSummary(
@@ -200,23 +202,25 @@ class ProfilePage extends StatelessWidget {
   }
 
   Future<void> _editBio(BuildContext context, AppStore store) async {
-    final c = TextEditingController(text: store.bio);
     final v = await showZDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Edit bio')),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          maxLines: 3,
-          maxLength: 120,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(hintText: tr('Contoh: Mahasiswa yang lagi belajar hemat')),
+      builder: (ctx) => TextCtrlScope(
+        initial: [store.bio],
+        builder: (ctx, ctrls) => AlertDialog(
+          title: Text(tr('Edit bio')),
+          content: TextField(
+            controller: ctrls[0],
+            autofocus: true,
+            maxLines: 3,
+            maxLength: 120,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(hintText: tr('Contoh: Mahasiswa yang lagi belajar hemat')),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Batal'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, ctrls[0].text), child: Text(tr('Simpan'))),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Batal'))),
-          TextButton(onPressed: () => Navigator.pop(ctx, c.text), child: Text(tr('Simpan'))),
-        ],
       ),
     );
     if (v != null) store.setBio(v);

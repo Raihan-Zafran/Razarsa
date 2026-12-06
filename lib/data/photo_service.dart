@@ -21,10 +21,14 @@ class PhotoService {
   /// (mengisi penuh, bagian lebih dipotong dari tengah). null kalau bukan gambar yang bisa dibaca.
   @visibleForTesting
   static Future<Uint8List?> process(Uint8List bytes, int w, int h) async {
+    ui.Codec? codec;
+    ui.Image? src;
+    ui.Picture? picture;
+    ui.Image? out;
     try {
-      final codec = await ui.instantiateImageCodec(bytes, targetWidth: w * 2);
+      codec = await ui.instantiateImageCodec(bytes, targetWidth: w * 2);
       final frame = await codec.getNextFrame();
-      final src = frame.image;
+      src = frame.image;
       final iw = src.width.toDouble(), ih = src.height.toDouble();
       final k = math.max(w / iw, h / ih);
       final dw = iw * k, dh = ih * k;
@@ -37,14 +41,18 @@ class PhotoService {
         ui.Rect.fromLTWH((w - dw) / 2, (h - dh) / 2, dw, dh),
         ui.Paint()..filterQuality = ui.FilterQuality.high,
       );
-      final out = await rec.endRecording().toImage(w, h);
+      picture = rec.endRecording();
+      out = await picture.toImage(w, h);
       final data = await out.toByteData(format: ui.ImageByteFormat.png);
-      src.dispose();
-      out.dispose();
       return data?.buffer.asUint8List();
     } catch (e) {
       debugPrint('Razarsa: foto tidak bisa diproses: $e');
       return null;
+    } finally {
+      out?.dispose();
+      picture?.dispose();
+      src?.dispose();
+      codec?.dispose();
     }
   }
 

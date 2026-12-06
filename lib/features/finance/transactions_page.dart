@@ -110,7 +110,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                 category: store.category(e.value[i].cat),
                 title: e.value[i].name,
                 subtitle: '${store.category(e.value[i].cat).label} · ${timeLabel(e.value[i].at)}${store.walletName(e.value[i].wallet).isEmpty ? '' : ' · ${store.walletName(e.value[i].wallet)}'}',
-                amountText: rpSigned(e.value[i].amount),
+                amountText: store.hideBalance ? rpHidden : rpSigned(e.value[i].amount),
                 isIncome: !e.value[i].isExpense,
                 showDivider: i < e.value.length - 1,
                 onTap: () => _options(context, store, e.value[i]),

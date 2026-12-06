@@ -605,3 +605,30 @@ int? parseAmount(String text) {
   final d = text.replaceAll(RegExp(r'\D'), '');
   return d.isEmpty ? null : int.tryParse(d);
 }
+
+/// Membungkus dialog / lembar yang membutuhkan [TextEditingController] supaya dibuang otomatis
+/// sesudah animasi tutup selesai (tidak bocor dan tidak dipakai setelah dibuang).
+class TextCtrlScope extends StatefulWidget {
+  const TextCtrlScope({super.key, required this.initial, required this.builder});
+
+  final List<String> initial;
+  final Widget Function(BuildContext context, List<TextEditingController> ctrls) builder;
+
+  @override
+  State<TextCtrlScope> createState() => _TextCtrlScopeState();
+}
+
+class _TextCtrlScopeState extends State<TextCtrlScope> {
+  late final List<TextEditingController> _ctrls = [for (final t in widget.initial) TextEditingController(text: t)];
+
+  @override
+  void dispose() {
+    for (final c in _ctrls) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _ctrls);
+}

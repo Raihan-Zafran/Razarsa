@@ -72,6 +72,7 @@ class CountUpState extends State<CountUp> with SingleTickerProviderStateMixin {
         foregroundPainter: _CountPainter(
           animation: _a,
           text: () => shown,
+          finalText: finalText,
           style: style,
           scaler: MediaQuery.textScalerOf(context),
           direction: Directionality.of(context),
@@ -84,10 +85,11 @@ class CountUpState extends State<CountUp> with SingleTickerProviderStateMixin {
 }
 
 class _CountPainter extends CustomPainter {
-  _CountPainter({required this.animation, required this.text, required this.style, required this.scaler, required this.direction}) : super(repaint: animation);
+  _CountPainter({required this.animation, required this.text, required this.finalText, required this.style, required this.scaler, required this.direction}) : super(repaint: animation);
 
   final Animation<double> animation;
   final String Function() text;
+  final String finalText;
   final TextStyle style;
   final TextScaler scaler;
   final TextDirection direction;
@@ -100,7 +102,7 @@ class _CountPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_CountPainter old) => old.style != style || old.scaler != scaler || old.text() != text();
+  bool shouldRepaint(_CountPainter old) => old.style != style || old.scaler != scaler || old.finalText != finalText;
 }
 
 /// Isi yang tumbuh dari kosong ke [value] (0..1) saat pertama tampil: bar progres, cincin.

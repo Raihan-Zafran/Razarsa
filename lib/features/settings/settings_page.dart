@@ -162,8 +162,16 @@ class SettingsPage extends StatelessWidget {
         _Switch(store, 'hide', Icons.visibility_off_outlined, 'gray', tr('Sembunyikan saldo'), tr('Saldo di Beranda tampil sebagai ••••')),
       ]),
       _Group(tr('Data dan cadangan'), [
-        _Row(icon: Icons.cloud_upload_outlined, tone: 'blue', label: tr('Backup & Pulihkan'), sub: store.lastBackup.isEmpty ? tr('Belum pernah backup') : trf('Backup terakhir: {0}', [shortDate(DateTime.parse(store.lastBackup))]),
-            onTap: () => _backupSheet(context, store)),
+        _Row(
+          icon: Icons.cloud_upload_outlined,
+          tone: 'blue',
+          label: tr('Backup & Pulihkan'),
+          sub: switch (DateTime.tryParse(store.lastBackup)) {
+            final dt? => trf('Backup terakhir: {0}', [shortDate(dt)]),
+            null => tr('Belum pernah backup'),
+          },
+          onTap: () => _backupSheet(context, store),
+        ),
         _Row(icon: Icons.file_upload_outlined, tone: 'green', label: tr('Ekspor data'), value: 'CSV / Excel', onTap: () => _exportCsv(context, store)),
         _Row(icon: Icons.file_download_outlined, tone: 'purple', label: tr('Impor data'), onTap: () => _restore(context, store)),
         _Row(icon: Icons.delete_outline_rounded, tone: 'warn', label: tr('Hapus semua data'), sub: tr('Tidak bisa dibatalkan'),
@@ -250,29 +258,30 @@ class SettingsPage extends StatelessWidget {
   }
 
   Future<void> _editProfile(BuildContext context, AppStore store) async {
-    final name = TextEditingController(text: store.userName);
-    final mail = TextEditingController(text: store.email);
-    final ok = await showZDialog<bool>(
+    final res = await showZDialog<(String, String)>(
       context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Ubah nama & email')),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: name, autofocus: true, maxLength: 30, decoration: InputDecoration(labelText: tr('Nama panggilan'), counterText: '')),
-          const SizedBox(height: 8),
-          TextField(
-            controller: mail,
-            keyboardType: TextInputType.emailAddress,
-            decoration: InputDecoration(labelText: tr('Email (opsional)')),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Batal'))),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Simpan'))),
-        ],
+      builder: (c) => TextCtrlScope(
+        initial: [store.userName, store.email],
+        builder: (c, ctrls) => AlertDialog(
+          title: Text(tr('Ubah nama & email')),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: ctrls[0], autofocus: true, maxLength: 30, decoration: InputDecoration(labelText: tr('Nama panggilan'), counterText: '')),
+            const SizedBox(height: 8),
+            TextField(
+              controller: ctrls[1],
+              keyboardType: TextInputType.emailAddress,
+              decoration: InputDecoration(labelText: tr('Email (opsional)')),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+            FilledButton(onPressed: () => Navigator.pop(c, (ctrls[0].text, ctrls[1].text)), child: Text(tr('Simpan'))),
+          ],
+        ),
       ),
     );
-    if (ok != true || !context.mounted) return;
-    final done = store.updateProfile(name: name.text, email: mail.text);
+    if (res == null || !context.mounted) return;
+    final done = store.updateProfile(name: res.$1, email: res.$2);
     showZToast(context, done ? tr('Profil diperbarui') : tr('Isi nama panggilan dan email yang benar (email boleh kosong).'));
   }
 
@@ -396,67 +405,71 @@ class SettingsPage extends StatelessWidget {
 
   /// Meminta kata sandi backup. '' = tanpa kata sandi (hanya kalau [required] false). null = batal.
   Future<String?> _askNewPassword(BuildContext context, {required bool required}) {
-    final a = TextEditingController();
-    final b = TextEditingController();
     String? error;
     return showZDialog<String>(
       context: context,
-      builder: (c) => StatefulBuilder(
-        builder: (c, setS) => AlertDialog(
-          title: Text(tr('Lindungi backup dengan kata sandi')),
-          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(required
-                ? tr('Backup ini memuat catatan terkunci, jadi wajib diberi kata sandi.')
-                : tr('Disarankan. Tanpa kata sandi, siapa pun yang memegang file ini bisa membacanya.')),
-            const SizedBox(height: 8),
-            Text(tr('Simpan kata sandi ini baik-baik. Tanpa itu, backup tidak bisa dipulihkan.'), style: const TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 12),
-            TextField(controller: a, obscureText: true, decoration: InputDecoration(labelText: tr('Kata sandi (min. 8 karakter)'))),
-            TextField(controller: b, obscureText: true, decoration: InputDecoration(labelText: tr('Ulangi kata sandi'), errorText: error)),
-          ]),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
-            if (!required) TextButton(onPressed: () => Navigator.pop(c, ''), child: Text(tr('Tanpa kata sandi'))),
-            FilledButton(
-              onPressed: () {
-                final problem = BackupEnvelope.passwordProblem(a.text);
-                if (problem == BackupPasswordProblem.tooShort) {
-                  setS(() => error = tr('Kata sandi terlalu pendek'));
-                } else if (problem == BackupPasswordProblem.weak) {
-                  setS(() => error = tr('Kata sandi terlalu mudah ditebak'));
-                } else if (a.text != b.text) {
-                  setS(() => error = tr('Kata sandi tidak cocok'));
-                } else {
-                  Navigator.pop(c, a.text);
-                }
-              },
-              child: Text(tr('Lanjut')),
+      builder: (c) => TextCtrlScope(
+        initial: const ['', ''],
+        builder: (c, ctrls) {
+          final a = ctrls[0], b = ctrls[1];
+          return StatefulBuilder(
+            builder: (c, setS) => AlertDialog(
+              title: Text(tr('Lindungi backup dengan kata sandi')),
+              content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(required
+                    ? tr('Backup ini memuat catatan terkunci, jadi wajib diberi kata sandi.')
+                    : tr('Disarankan. Tanpa kata sandi, siapa pun yang memegang file ini bisa membacanya.')),
+                const SizedBox(height: 8),
+                Text(tr('Simpan kata sandi ini baik-baik. Tanpa itu, backup tidak bisa dipulihkan.'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 12),
+                TextField(controller: a, obscureText: true, decoration: InputDecoration(labelText: tr('Kata sandi (min. 8 karakter)'))),
+                TextField(controller: b, obscureText: true, decoration: InputDecoration(labelText: tr('Ulangi kata sandi'), errorText: error)),
+              ]),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+                if (!required) TextButton(onPressed: () => Navigator.pop(c, ''), child: Text(tr('Tanpa kata sandi'))),
+                FilledButton(
+                  onPressed: () {
+                    final problem = BackupEnvelope.passwordProblem(a.text);
+                    if (problem == BackupPasswordProblem.tooShort) {
+                      setS(() => error = tr('Kata sandi terlalu pendek'));
+                    } else if (problem == BackupPasswordProblem.weak) {
+                      setS(() => error = tr('Kata sandi terlalu mudah ditebak'));
+                    } else if (a.text != b.text) {
+                      setS(() => error = tr('Kata sandi tidak cocok'));
+                    } else {
+                      Navigator.pop(c, a.text);
+                    }
+                  },
+                  child: Text(tr('Lanjut')),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 
-  Future<String?> _askPassword(BuildContext context, {bool wrong = false}) {
-    final a = TextEditingController();
-    return showZDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Masukkan kata sandi backup')),
-        content: TextField(
-          controller: a,
-          obscureText: true,
-          autofocus: true,
-          decoration: InputDecoration(labelText: tr('Kata sandi'), errorText: wrong ? tr('Kata sandi salah') : null),
+  Future<String?> _askPassword(BuildContext context, {bool wrong = false}) => showZDialog<String>(
+        context: context,
+        builder: (c) => TextCtrlScope(
+          initial: const [''],
+          builder: (c, ctrls) => AlertDialog(
+            title: Text(tr('Masukkan kata sandi backup')),
+            content: TextField(
+              controller: ctrls[0],
+              obscureText: true,
+              autofocus: true,
+              decoration: InputDecoration(labelText: tr('Kata sandi'), errorText: wrong ? tr('Kata sandi salah') : null),
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
+              FilledButton(onPressed: () => Navigator.pop(c, ctrls[0].text), child: Text(tr('Lanjut'))),
+            ],
+          ),
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
-          FilledButton(onPressed: () => Navigator.pop(c, a.text), child: Text(tr('Lanjut'))),
-        ],
-      ),
-    );
-  }
+      );
 
   Future<void> _backup(BuildContext context, AppStore store) async {
     try {

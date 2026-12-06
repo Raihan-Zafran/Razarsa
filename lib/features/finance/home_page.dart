@@ -119,7 +119,7 @@ class HomePage extends StatelessWidget {
                 category: store.category(recent[i].cat),
                 title: recent[i].name,
                 subtitle: '${dayLabel(recent[i].at)}, ${timeLabel(recent[i].at)}${store.walletName(recent[i].wallet).isEmpty ? '' : ' · ${store.walletName(recent[i].wallet)}'}',
-                amountText: rpSigned(recent[i].amount),
+                amountText: store.hideBalance ? rpHidden : rpSigned(recent[i].amount),
                 isIncome: !recent[i].isExpense,
                 showDivider: i < recent.length - 1,
               ),
@@ -185,9 +185,9 @@ class _BalanceCard extends StatelessWidget {
             const SizedBox(height: 12),
             IntrinsicHeight(
               child: Row(children: [
-                Expanded(child: _MiniStat(icon: Icons.south_west_rounded, label: tr('Masuk bulan ini'), value: store.monthIncome(), tint: z.hi)),
+                Expanded(child: _MiniStat(icon: Icons.south_west_rounded, label: tr('Masuk bulan ini'), value: store.monthIncome(), tint: z.hi, hidden: store.hideBalance)),
                 Container(width: 1, margin: const EdgeInsets.symmetric(horizontal: 14), color: divider),
-                Expanded(child: _MiniStat(icon: Icons.north_east_rounded, label: tr('Keluar bulan ini'), value: store.monthExpense(), tint: const Color(0xFFFDBA74))),
+                Expanded(child: _MiniStat(icon: Icons.north_east_rounded, label: tr('Keluar bulan ini'), value: store.monthExpense(), tint: const Color(0xFFFDBA74), hidden: store.hideBalance)),
               ]),
             ),
           ]),
@@ -200,12 +200,13 @@ class _BalanceCard extends StatelessWidget {
 const _balanceStyle = TextStyle(fontSize: 38, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -1.2, height: 1.1);
 
 class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.icon, required this.label, required this.value, required this.tint});
+  const _MiniStat({required this.icon, required this.label, required this.value, required this.tint, this.hidden = false});
 
   final IconData icon;
   final String label;
   final num value;
   final Color tint;
+  final bool hidden;
 
   @override
   Widget build(BuildContext context) {
@@ -220,7 +221,9 @@ class _MiniStat extends StatelessWidget {
       FittedBox(
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
-        child: CountUp(value: value, format: rp, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white)),
+        child: hidden
+            ? Text(rpHidden, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white))
+            : CountUp(value: value, format: rp, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white)),
       ),
     ]);
   }

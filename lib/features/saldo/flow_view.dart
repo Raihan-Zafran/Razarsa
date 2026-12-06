@@ -195,10 +195,11 @@ class _FlowPainter extends CustomPainter {
         ..moveTo(x1, y1)
         ..cubicTo(x1 + (x2 - x1) * 0.5, y1, x1 + (x2 - x1) * 0.5, y2, x2, y2);
       final on = isOn(l);
+      final ratio = maxAmt > 0 ? (l.amount / maxAmt).clamp(0.0, 1.0) : 0.0;
       final paint = Paint()
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
-        ..strokeWidth = 1.2 + 3.6 * math.sqrt(l.amount / maxAmt)
+        ..strokeWidth = 1.2 + 3.6 * math.sqrt(ratio)
         ..color = (l.income ? income : flowColor(typeOf(l.wallet))).withValues(alpha: on ? 0.85 : 0.15);
       final metrics = path.computeMetrics().first;
       final drawn = metrics.extractPath(0, metrics.length * progress);

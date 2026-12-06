@@ -154,7 +154,7 @@ class Notif {
     if (!on) return;
     final now = tz.TZDateTime.now(tz.local);
     var at = tz.TZDateTime(tz.local, now.year, now.month, now.day, 20);
-    if (!at.isAfter(now)) at = at.add(const Duration(days: 1));
+    if (!at.isAfter(now)) at = tz.TZDateTime(tz.local, now.year, now.month, now.day + 1, 20);
     await _p.zonedSchedule(
       id: _dailyId,
       title: tr('Sudah catat keuanganmu hari ini?'),
@@ -183,15 +183,15 @@ class Notif {
   static Future<void> checkBudget(AppStore store) async {
     if (store.switches['budgetAlert'] != true) return;
     final period = store.periodStart().toIso8601String().substring(0, 10);
-    final alerts = <(int, String, String)>[]; // (id notifikasi, judul, isi)
+    final alerts = <(int, String, String, void Function())>[]; // (id, judul, isi, tandai terkirim)
     if (store.monthlyBudget > 0) {
       final pct = store.monthExpense() / store.monthlyBudget;
       if (pct >= 0.9 && store.budgetAlertSent != period) {
-        store.markBudgetAlert(period);
         alerts.add((
           _budgetId,
           tr('Anggaran hampir habis'),
           trf('Pengeluaran bulan ini sudah {0}% dari anggaran.', [(pct * 100).round()]),
+          () => store.markBudgetAlert(period),
         ));
       }
     }
@@ -199,19 +199,25 @@ class Notif {
       if (store.catAlertSent[e.key] == period) continue;
       final pct = store.categorySpent(e.key) / e.value;
       if (pct < 0.9) continue;
-      store.markCategoryAlert(e.key, period);
-      final label = store.category(e.key).label;
+      final key = e.key;
+      final label = store.category(key).label;
       alerts.add((
-        _categoryNotifId(e.key),
+        _categoryNotifId(key),
         trf('Anggaran {0} hampir habis', [label]),
         trf('Pengeluaran {0} sudah {1}% dari batas.', [label, (pct * 100).round()]),
+        () => store.markCategoryAlert(key, period),
       ));
     }
     if (alerts.isEmpty) return;
     await init();
     if (!_ready) return;
     for (final a in alerts) {
-      await _p.show(id: a.$1, title: a.$2, body: a.$3, notificationDetails: _details);
+      try {
+        await _p.show(id: a.$1, title: a.$2, body: a.$3, notificationDetails: _details);
+        a.$4();
+      } catch (e) {
+        debugPrint('Razarsa: notifikasi anggaran gagal: $e');
+      }
     }
   }
 
@@ -251,8 +257,9 @@ class Notif {
         matchDateTimeComponents: switch (a.repeat) {
           'daily' => DateTimeComponents.time,
           'weekly' => DateTimeComponents.dayOfWeekAndTime,
-          // Tanggal 29–31 tidak ada di semua bulan: jadwal sekali saja, dipasang ulang tiap aplikasi dibuka.
-        'monthly' => a.at.day > 28 ? null : DateTimeComponents.dayOfMonthAndTime,
+          // Tanggal 29–31 tidak ada di semua bulan (termasuk bila pengingat mundur ke akhir bulan):
+          // jadwal sekali saja, dipasang ulang tiap aplikasi dibuka.
+          'monthly' => (a.at.day > 28 || at.day > 28 || at.day != a.at.day) ? null : DateTimeComponents.dayOfMonthAndTime,
           _ => null,
         },
       );
@@ -316,7 +323,7 @@ class Notif {
     for (final id in cancelIds) {
       await _p.cancel(id: id);
     }
-    for (final r in store.recurring) {
+    for (final r in [...store.recurring]) {
       await _p.cancel(id: r.notifId);
       if (store.switches['bill'] != true || !r.isExpense) continue;
       final (:at, :sameDay) = billReminderAt(r.day, tz.TZDateTime.now(tz.local));

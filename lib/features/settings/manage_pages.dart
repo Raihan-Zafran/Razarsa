@@ -10,7 +10,7 @@ import '../../shell/app_shell.dart';
 import '../../widgets/common.dart';
 import '../../widgets/count_up.dart';
 
-const kAppVersion = '2.2.3';
+const kAppVersion = '2.3.0';
 
 InputDecoration _input(BuildContext context, String hint, {String? prefix}) {
   final z = ZColors.of(context);
@@ -104,55 +104,59 @@ class QuickItemsPage extends StatelessWidget {
   static Future<void> _edit(BuildContext context, {int? index}) {
     final store = StoreScope.read(context);
     final old = index == null ? null : store.quickItems[index];
-    final name = TextEditingController(text: old == null ? '' : tr(old.name));
-    final amount = TextEditingController(text: old == null ? '' : dots(old.amount));
     var cat = old?.cat ?? 'food';
     return showModalBottomSheet<void>(
       sheetAnimationStyle: kSheetAnimation,
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Expanded(child: Text(index == null ? tr('Tombol baru') : tr('Ubah tombol'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-                if (index != null)
-                  TextButton(
-                    onPressed: () async {
-                      final done = await confirmDelete(ctx, tr(old!.name), () => store.removeQuickItem(index), title: tr('Hapus tombol?'));
-                      if (done && ctx.mounted) Navigator.pop(ctx);
+      builder: (ctx) => TextCtrlScope(
+        initial: [old == null ? '' : tr(old.name), old == null ? '' : dots(old.amount)],
+        builder: (ctx, ctrls) {
+          final name = ctrls[0], amount = ctrls[1];
+          return StatefulBuilder(builder: (ctx, set) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text(index == null ? tr('Tombol baru') : tr('Ubah tombol'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                    if (index != null)
+                      TextButton(
+                        onPressed: () async {
+                          final done = await confirmDelete(ctx, tr(old!.name), () => store.removeQuickItem(index), title: tr('Hapus tombol?'));
+                          if (done && ctx.mounted) Navigator.pop(ctx);
+                        },
+                        child: Text(tr('Hapus'), style: TextStyle(color: ZColors.of(ctx).warn, fontWeight: FontWeight.w800)),
+                      ),
+                  ]),
+                  const SizedBox(height: 12),
+                  TextField(controller: name, textCapitalization: TextCapitalization.sentences, decoration: _input(ctx, tr('Nama, misal Kopi'))),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: amount,
+                    keyboardType: TextInputType.number,
+                    decoration: _input(ctx, '0', prefix: '$currencySymbol '),
+                    onChanged: (v) {
+                      final n = _digits(v);
+                      final t = n == 0 ? '' : dots(n);
+                      if (t != v) amount.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
                     },
-                    child: Text(tr('Hapus'), style: TextStyle(color: ZColors.of(ctx).warn, fontWeight: FontWeight.w800)),
                   ),
-              ]),
-              const SizedBox(height: 12),
-              TextField(controller: name, textCapitalization: TextCapitalization.sentences, decoration: _input(ctx, tr('Nama, misal Kopi'))),
-              const SizedBox(height: 10),
-              TextField(
-                controller: amount,
-                keyboardType: TextInputType.number,
-                decoration: _input(ctx, '0', prefix: '$currencySymbol '),
-                onChanged: (v) {
-                  final n = _digits(v);
-                  final t = n == 0 ? '' : dots(n);
-                  if (t != v) amount.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
-                },
+                  _label(ctx, tr('Kategori')),
+                  _CategoryPicker(income: false, value: cat, onPick: (c) => set(() => cat = c)),
+                  const SizedBox(height: 18),
+                  _saveButton(ctx, () {
+                    final n = _digits(amount.text);
+                    if (name.text.trim().isEmpty || n <= 0) return;
+                    store.saveQuickItem(QuickEntry(name: name.text.trim(), cat: cat, amount: n), index: index);
+                    Navigator.pop(ctx);
+                  }),
+                ]),
               ),
-              _label(ctx, tr('Kategori')),
-              _CategoryPicker(income: false, value: cat, onPick: (c) => set(() => cat = c)),
-              const SizedBox(height: 18),
-              _saveButton(ctx, () {
-                final n = _digits(amount.text);
-                if (name.text.trim().isEmpty || n <= 0) return;
-                store.saveQuickItem(QuickEntry(name: name.text.trim(), cat: cat, amount: n), index: index);
-                Navigator.pop(ctx);
-              }),
-            ]),
-          ),
-        );
-      }),
+            );
+          });
+        },
+      ),
     );
   }
 }
@@ -262,8 +266,6 @@ class RecurringPage extends StatelessWidget {
 
   static Future<void> _add(BuildContext context) {
     final store = StoreScope.read(context);
-    final name = TextEditingController();
-    final amount = TextEditingController();
     var income = false;
     var cat = 'bills';
     var day = DateTime.now().day.clamp(1, 28);
@@ -271,61 +273,67 @@ class RecurringPage extends StatelessWidget {
       sheetAnimationStyle: kSheetAnimation,
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-        final z = ZColors.of(ctx);
-        final startsNext = DateTime.now().day > day;
-        return Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(tr('Transaksi berulang baru'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              Segmented<bool>(
-                items: [(false, tr('Pengeluaran')), (true, tr('Pemasukan'))],
-                value: income,
-                onChanged: (v) => set(() {
-                  income = v;
-                  cat = v ? 'salary' : 'bills';
-                }),
+      builder: (ctx) => TextCtrlScope(
+        initial: const ['', ''],
+        builder: (ctx, ctrls) {
+          final name = ctrls[0], amount = ctrls[1];
+          return StatefulBuilder(builder: (ctx, set) {
+            final z = ZColors.of(ctx);
+            final startsNext = DateTime.now().day > day;
+            return Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(tr('Transaksi berulang baru'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  Segmented<bool>(
+                    items: [(false, tr('Pengeluaran')), (true, tr('Pemasukan'))],
+                    value: income,
+                    onChanged: (v) => set(() {
+                      income = v;
+                      cat = v ? 'salary' : 'bills';
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(controller: name, textCapitalization: TextCapitalization.sentences, decoration: _input(ctx, income ? tr('Misal Gaji') : tr('Misal Kos atau Netflix'))),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: amount,
+                    keyboardType: TextInputType.number,
+                    decoration: _input(ctx, '0', prefix: '$currencySymbol '),
+                    onChanged: (v) {
+                      final n = _digits(v);
+                      final t = n == 0 ? '' : dots(n);
+                      if (t != v) amount.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
+                    },
+                  ),
+                  _label(ctx, tr('Kategori')),
+                  _CategoryPicker(income: income, value: cat, onPick: (c) => set(() => cat = c)),
+                  _label(ctx, tr('Tanggal setiap bulan')),
+                  Row(children: [
+                    IconButton.filledTonal(onPressed: () => set(() => day = day > 1 ? day - 1 : 28), icon: const Icon(Icons.remove_rounded)),
+                    Expanded(
+                      child: Text(trf('Tanggal {0}', [day]), textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                    ),
+                    IconButton.filledTonal(onPressed: () => set(() => day = day < 28 ? day + 1 : 1), icon: const Icon(Icons.add_rounded)),
+                  ]),
+                  const SizedBox(height: 6),
+                  Text(startsNext ? tr('Tanggal ini sudah lewat, jadi mulai tercatat bulan depan.') : tr('Akan tercatat bulan ini pada tanggal tersebut.'),
+                      style: TextStyle(fontSize: 12, color: z.muted2)),
+                  const SizedBox(height: 18),
+                  _saveButton(ctx, () {
+                    final n = _digits(amount.text);
+                    if (name.text.trim().isEmpty || n <= 0) return;
+                    store.addRecurring(name: name.text.trim(), cat: cat, amount: income ? n : -n, day: day);
+                    Navigator.pop(ctx);
+                    showZToast(context, tr('Transaksi berulang disimpan'));
+                  }),
+                ]),
               ),
-              const SizedBox(height: 12),
-              TextField(controller: name, textCapitalization: TextCapitalization.sentences, decoration: _input(ctx, income ? tr('Misal Gaji') : tr('Misal Kos atau Netflix'))),
-              const SizedBox(height: 10),
-              TextField(
-                controller: amount,
-                keyboardType: TextInputType.number,
-                decoration: _input(ctx, '0', prefix: '$currencySymbol '),
-                onChanged: (v) {
-                  final n = _digits(v);
-                  final t = n == 0 ? '' : dots(n);
-                  if (t != v) amount.value = TextEditingValue(text: t, selection: TextSelection.collapsed(offset: t.length));
-                },
-              ),
-              _label(ctx, tr('Kategori')),
-              _CategoryPicker(income: income, value: cat, onPick: (c) => set(() => cat = c)),
-              _label(ctx, tr('Tanggal setiap bulan')),
-              Row(children: [
-                IconButton.filledTonal(onPressed: () => set(() => day = day > 1 ? day - 1 : 28), icon: const Icon(Icons.remove_rounded)),
-                Expanded(
-                  child: Text(trf('Tanggal {0}', [day]), textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                ),
-                IconButton.filledTonal(onPressed: () => set(() => day = day < 28 ? day + 1 : 1), icon: const Icon(Icons.add_rounded)),
-              ]),
-              const SizedBox(height: 6),
-              Text(startsNext ? tr('Tanggal ini sudah lewat, jadi mulai tercatat bulan depan.') : tr('Akan tercatat bulan ini pada tanggal tersebut.'),
-                  style: TextStyle(fontSize: 12, color: z.muted2)),
-              const SizedBox(height: 18),
-              _saveButton(ctx, () {
-                final n = _digits(amount.text);
-                if (name.text.trim().isEmpty || n <= 0) return;
-                store.addRecurring(name: name.text.trim(), cat: cat, amount: income ? n : -n, day: day);
-                Navigator.pop(ctx);
-                showZToast(context, tr('Transaksi berulang disimpan'));
-              }),
-            ]),
-          ),
-        );
-      }),
+            );
+          });
+        },
+      ),
     );
   }
 }
@@ -528,54 +536,59 @@ class CategoriesPage extends StatelessWidget {
   /// Tambah (c == null) atau ganti nama kategori buatan sendiri.
   static Future<void> _edit(BuildContext context, CustomCategory? c) {
     final store = StoreScope.read(context);
-    final name = TextEditingController(text: c?.label ?? '');
     var income = c?.income ?? false;
     String? error;
     return showModalBottomSheet<void>(
       sheetAnimationStyle: kSheetAnimation,
       context: context,
       isScrollControlled: true,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(c == null ? tr('Kategori baru') : tr('Ubah nama kategori'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 12),
-              if (c == null) ...[
-                Segmented<bool>(items: [(false, tr('Pengeluaran')), (true, tr('Pemasukan'))], value: income, onChanged: (v) => set(() => income = v)),
-                const SizedBox(height: 12),
-              ],
-              TextField(
-                controller: name,
-                autofocus: true,
-                maxLength: AppStore.maxCategoryLabel,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: _input(ctx, tr('Nama kategori')).copyWith(errorText: error, counterText: ''),
+      builder: (ctx) => TextCtrlScope(
+        initial: [c?.label ?? ''],
+        builder: (ctx, ctrls) {
+          final name = ctrls[0];
+          return StatefulBuilder(builder: (ctx, set) {
+            return Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(c == null ? tr('Kategori baru') : tr('Ubah nama kategori'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 12),
+                  if (c == null) ...[
+                    Segmented<bool>(items: [(false, tr('Pengeluaran')), (true, tr('Pemasukan'))], value: income, onChanged: (v) => set(() => income = v)),
+                    const SizedBox(height: 12),
+                  ],
+                  TextField(
+                    controller: name,
+                    autofocus: true,
+                    maxLength: AppStore.maxCategoryLabel,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: _input(ctx, tr('Nama kategori')).copyWith(errorText: error, counterText: ''),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () {
+                        final label = name.text.trim();
+                        if (label.isEmpty) return set(() => error = tr('Isi nama kategori.'));
+                        if (c != null) {
+                          if (!store.renameCustomCategory(c.id, label)) return set(() => error = tr('Nama itu sudah dipakai kategori lain.'));
+                        } else {
+                          final before = store.customCats.length;
+                          store.addCustomCategory(label, income: income);
+                          if (store.customCats.length == before) return set(() => error = tr('Nama itu sudah dipakai kategori lain.'));
+                        }
+                        Navigator.pop(ctx);
+                      },
+                      child: Text(tr('Simpan')),
+                    ),
+                  ),
+                ]),
               ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () {
-                    final label = name.text.trim();
-                    if (label.isEmpty) return set(() => error = tr('Isi nama kategori.'));
-                    if (c != null) {
-                      if (!store.renameCustomCategory(c.id, label)) return set(() => error = tr('Nama itu sudah dipakai kategori lain.'));
-                    } else {
-                      final before = store.customCats.length;
-                      store.addCustomCategory(label, income: income);
-                      if (store.customCats.length == before) return set(() => error = tr('Nama itu sudah dipakai kategori lain.'));
-                    }
-                    Navigator.pop(ctx);
-                  },
-                  child: Text(tr('Simpan')),
-                ),
-              ),
-            ]),
-          ),
-        );
-      }),
+            );
+          });
+        },
+      ),
     );
   }
 }
@@ -661,31 +674,33 @@ class CategoryBudgetsPage extends StatelessWidget {
   }
 
   static Future<void> _edit(BuildContext context, AppStore store, Category c) async {
-    final ctrl = TextEditingController(text: store.catBudgets[c.id] == null ? '' : dots(store.catBudgets[c.id]!));
     final had = store.catBudgets.containsKey(c.id);
     // null = batal, 0 = hapus batas
     final value = await showZDialog<int>(
       context: context,
-      builder: (dc) => AlertDialog(
-        title: Text(trf('Batas {0}', [c.label])),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: InputDecoration(prefixText: '$currencySymbol ', hintText: '0'),
-        ),
-        actions: [
-          if (had) TextButton(onPressed: () => Navigator.pop(dc, 0), child: Text(tr('Hapus batas'))),
-          TextButton(onPressed: () => Navigator.pop(dc), child: Text(tr('Batal'))),
-          FilledButton(
-            onPressed: () {
-              final n = int.tryParse(ctrl.text.replaceAll(RegExp(r'\D'), ''));
-              if (n != null && n > 0) Navigator.pop(dc, n);
-            },
-            child: Text(tr('Simpan')),
+      builder: (dc) => TextCtrlScope(
+        initial: [store.catBudgets[c.id] == null ? '' : dots(store.catBudgets[c.id]!)],
+        builder: (dc, ctrls) => AlertDialog(
+          title: Text(trf('Batas {0}', [c.label])),
+          content: TextField(
+            controller: ctrls[0],
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(12), ThousandsFormatter()],
+            decoration: InputDecoration(prefixText: '$currencySymbol ', hintText: '0'),
           ),
-        ],
+          actions: [
+            if (had) TextButton(onPressed: () => Navigator.pop(dc, 0), child: Text(tr('Hapus batas'))),
+            TextButton(onPressed: () => Navigator.pop(dc), child: Text(tr('Batal'))),
+            FilledButton(
+              onPressed: () {
+                final n = int.tryParse(ctrls[0].text.replaceAll(RegExp(r'\D'), ''));
+                if (n != null && n > 0) Navigator.pop(dc, n);
+              },
+              child: Text(tr('Simpan')),
+            ),
+          ],
+        ),
       ),
     );
     if (value != null) store.setCategoryBudget(c.id, value);

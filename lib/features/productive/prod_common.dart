@@ -318,16 +318,15 @@ Future<void> showAgendaSheet(BuildContext context, Agenda a) {
               onChanged: (v) async {
                 // Menyalakan pengingat juga memastikan izin notifikasi dan saklar "Pengingat kalender".
                 final (allowed, turnedOn) = v ? await enableReminders(store) : (true, false);
-                set(() {
-                  if (!a.reminder) {
-                    a.reminder = true;
-                    a.on = true;
-                  } else {
-                    a.on = v;
-                  }
-                });
+                if (!a.reminder) {
+                  a.reminder = true;
+                  a.on = true;
+                } else {
+                  a.on = v;
+                }
                 store.updateAgenda(a);
                 if (!ctx.mounted) return;
+                set(() {});
                 if (!allowed) {
                   showZToast(ctx, tr('Pengingat tersimpan, tapi notifikasi diblokir. Aktifkan di Pengaturan HP → Aplikasi → Razarsa → Notifikasi.'));
                 } else if (turnedOn) {
@@ -401,183 +400,199 @@ Widget _sheetFrame(BuildContext context, String title, List<Widget> children, Vo
 /// Lembar tambah tugas (prototipe "Tugas baru"): nama, catatan, kategori, prioritas, tenggat, jam, pengingat.
 Future<void> showAddTodo(BuildContext context, {String initial = ''}) {
   final store = StoreScope.read(context);
-  final ctrl = TextEditingController(text: initial);
-  final notes = TextEditingController();
   var cat = 0;
   var pri = 'sedang';
   var dueKey = 'today';
   DateTime? custom;
   TimeOfDay? time;
   var remind = 0;
+  var saving = false;
   return showModalBottomSheet<void>(
     sheetAnimationStyle: kSheetAnimation,
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-      final choices = dueChoices(store);
-      DateTime? dueDay() => dueKey == 'custom' ? custom : choices.firstWhere((c) => c.$1 == dueKey).$3;
-      return _sheetFrame(ctx, tr('Tugas baru'), [
-        TextField(controller: ctrl, autofocus: true, textCapitalization: TextCapitalization.sentences,
-            decoration: _field(ctx, tr('Apa yang mau dikerjakan?'))),
-        const SizedBox(height: 10),
-        TextField(controller: notes, textCapitalization: TextCapitalization.sentences, minLines: 1, maxLines: 3,
-            decoration: _field(ctx, tr('Catatan (opsional)'))),
-        _sheetLabel(ctx, tr('Kategori')),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (var i = 0; i < kTodoCats.length; i++)
-            ZChip(label: tr(kTodoCats[i].$1), selected: cat == i, onTap: () => set(() => cat = i)),
-        ]),
-        _sheetLabel(ctx, tr('Prioritas')),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (k, l) in kPriorities) ZChip(label: tr(l), selected: pri == k, onTap: () => set(() => pri = k)),
-        ]),
-        _sheetLabel(ctx, tr('Tenggat')),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (k, l, _) in choices) ZChip(label: l, selected: dueKey == k, onTap: () => set(() => dueKey = k)),
-          ZChip(
-            label: dueKey == 'custom' && custom != null ? dayLabel(custom!) : tr('Pilih tanggal'),
-            icon: Icons.event_outlined,
-            selected: dueKey == 'custom',
-            onTap: () async {
-              final now = DateTime.now();
-              final d = await showDatePicker(context: ctx, initialDate: custom ?? now, firstDate: DateTime(now.year - 1), lastDate: DateTime(now.year + 5));
-              if (d != null) {
-                set(() {
-                  custom = d;
-                  dueKey = 'custom';
-                });
-              }
-            },
-          ),
-          if (dueKey != 'none')
-            ZChip(
-              label: time == null ? tr('Atur jam') : time!.format(ctx),
-              icon: Icons.schedule_rounded,
-              selected: time != null,
-              onTap: () async {
-                final picked = await showTimePicker(context: ctx, initialTime: time ?? const TimeOfDay(hour: 9, minute: 0));
-                if (picked != null) set(() => time = picked);
-              },
-            ),
-        ]),
-        _sheetLabel(ctx, tr('Pengingat')),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (m, l) in kRemindOpts) ZChip(label: tr(l), selected: remind == m, onTap: () => set(() => remind = m)),
-        ]),
-      ], () async {
-        final title = ctrl.text.trim();
-        if (title.isEmpty) {
-          showZToast(ctx, tr('Isi nama tugas dulu'));
-          return;
-        }
-        final d = dueDay();
-        final due = d == null ? null : (time == null ? d : DateTime(d.year, d.month, d.day, time!.hour, time!.minute));
-        final (allowed, turnedOn) = remind > 0 && due != null ? await enableReminders(store) : (true, false);
-        store.addTodo(title, cat: kTodoCats[cat].$1, tone: kTodoCats[cat].$2, due: due, pri: pri, notes: notes.text, remind: due == null ? 0 : remind);
-        if (ctx.mounted) Navigator.pop(ctx);
-        if (context.mounted) {
-          showZToast(
-              context,
-              !allowed
-                  ? tr('Tugas tersimpan, tapi notifikasi diblokir. Aktifkan di pengaturan perangkat.')
-                  : (turnedOn ? tr('Tugas ditambahkan. Pengingat kalender dinyalakan.') : tr('Tugas ditambahkan')));
-        }
-      });
-    }),
+    builder: (ctx) => TextCtrlScope(
+      initial: [initial, ''],
+      builder: (ctx, ctrls) {
+        final ctrl = ctrls[0], notes = ctrls[1];
+        return StatefulBuilder(builder: (ctx, set) {
+          final choices = dueChoices(store);
+          DateTime? dueDay() => dueKey == 'custom' ? custom : choices.firstWhere((c) => c.$1 == dueKey).$3;
+          return _sheetFrame(ctx, tr('Tugas baru'), [
+            TextField(controller: ctrl, autofocus: true, textCapitalization: TextCapitalization.sentences,
+                decoration: _field(ctx, tr('Apa yang mau dikerjakan?'))),
+            const SizedBox(height: 10),
+            TextField(controller: notes, textCapitalization: TextCapitalization.sentences, minLines: 1, maxLines: 3,
+                decoration: _field(ctx, tr('Catatan (opsional)'))),
+            _sheetLabel(ctx, tr('Kategori')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (var i = 0; i < kTodoCats.length; i++)
+                ZChip(label: tr(kTodoCats[i].$1), selected: cat == i, onTap: () => set(() => cat = i)),
+            ]),
+            _sheetLabel(ctx, tr('Prioritas')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (k, l) in kPriorities) ZChip(label: tr(l), selected: pri == k, onTap: () => set(() => pri = k)),
+            ]),
+            _sheetLabel(ctx, tr('Tenggat')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (k, l, _) in choices) ZChip(label: l, selected: dueKey == k, onTap: () => set(() => dueKey = k)),
+              ZChip(
+                label: dueKey == 'custom' && custom != null ? dayLabel(custom!) : tr('Pilih tanggal'),
+                icon: Icons.event_outlined,
+                selected: dueKey == 'custom',
+                onTap: () async {
+                  final now = DateTime.now();
+                  final d = await showDatePicker(context: ctx, initialDate: custom ?? now, firstDate: DateTime(now.year - 1), lastDate: DateTime(now.year + 5));
+                  if (d != null && ctx.mounted) {
+                    set(() {
+                      custom = d;
+                      dueKey = 'custom';
+                    });
+                  }
+                },
+              ),
+              if (dueKey != 'none')
+                ZChip(
+                  label: time == null ? tr('Atur jam') : time!.format(ctx),
+                  icon: Icons.schedule_rounded,
+                  selected: time != null,
+                  onTap: () async {
+                    final picked = await showTimePicker(context: ctx, initialTime: time ?? const TimeOfDay(hour: 9, minute: 0));
+                    if (picked != null && ctx.mounted) set(() => time = picked);
+                  },
+                ),
+            ]),
+            _sheetLabel(ctx, tr('Pengingat')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (m, l) in kRemindOpts) ZChip(label: tr(l), selected: remind == m, onTap: () => set(() => remind = m)),
+            ]),
+          ], () async {
+            if (saving) return;
+            final title = ctrl.text.trim();
+            if (title.isEmpty) {
+              showZToast(ctx, tr('Isi nama tugas dulu'));
+              return;
+            }
+            saving = true;
+            final noteText = notes.text;
+            final d = dueDay();
+            final due = d == null ? null : (time == null ? d : DateTime(d.year, d.month, d.day, time!.hour, time!.minute));
+            final (allowed, turnedOn) = remind > 0 && due != null ? await enableReminders(store) : (true, false);
+            store.addTodo(title, cat: kTodoCats[cat].$1, tone: kTodoCats[cat].$2, due: due, pri: pri, notes: noteText, remind: due == null ? 0 : remind);
+            if (ctx.mounted) Navigator.pop(ctx);
+            if (context.mounted) {
+              showZToast(
+                  context,
+                  !allowed
+                      ? tr('Tugas tersimpan, tapi notifikasi diblokir. Aktifkan di pengaturan perangkat.')
+                      : (turnedOn ? tr('Tugas ditambahkan. Pengingat kalender dinyalakan.') : tr('Tugas ditambahkan')));
+            }
+          });
+        });
+      },
+    ),
   );
 }
 
 /// Lembar tambah agenda pada tanggal [day] (prototipe): nama, lokasi, jam mulai, durasi, warna, pengingat, ulangi.
 Future<void> showAddAgenda(BuildContext context, DateTime day) {
   final store = StoreScope.read(context);
-  final ctrl = TextEditingController();
-  final loc = TextEditingController();
   final now = TimeOfDay.now();
   var time = TimeOfDay(hour: (now.hour + 1) % 24, minute: 0);
   var dur = 60;
   var tone = 'blue';
   var remind = 10; // -1 = tanpa pengingat
   var repeat = 'none';
+  var saving = false;
   const durs = [(30, '30 menit'), (60, '1 jam'), (120, '2 jam'), (180, '3 jam')];
   final reminds = [(-1, 'Tidak'), (0, 'Saat mulai'), for (final (m, l) in kRemindOpts.skip(1)) (m, l)];
   return showModalBottomSheet<void>(
     sheetAnimationStyle: kSheetAnimation,
     context: context,
     isScrollControlled: true,
-    builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-      final z = ZColors.of(ctx);
-      return _sheetFrame(ctx, trf('Agenda · {0}', [shortDate(day)]), [
-        TextField(controller: ctrl, autofocus: true, textCapitalization: TextCapitalization.sentences,
-            decoration: _field(ctx, tr('Nama agenda, misalnya Rapat tim'))),
-        const SizedBox(height: 10),
-        TextField(controller: loc, textCapitalization: TextCapitalization.sentences,
-            decoration: _field(ctx, tr('Lokasi (opsional)'))),
-        _sheetLabel(ctx, tr('Mulai')),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          ZChip(
-            label: time.format(ctx),
-            icon: Icons.schedule_rounded,
-            selected: true,
-            onTap: () async {
-              final picked = await showTimePicker(context: ctx, initialTime: time);
-              if (picked != null) set(() => time = picked);
-            },
-          ),
-        ]),
-        _sheetLabel(ctx, tr('Durasi')),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (m, l) in durs) ZChip(label: tr(l), selected: dur == m, onTap: () => set(() => dur = m)),
-        ]),
-        _sheetLabel(ctx, tr('Warna')),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (k, l) in kAgendaTones)
-            Semantics(
-              button: true,
-              selected: tone == k,
-              label: tr(l),
-              child: GestureDetector(
-                onTap: () => set(() => tone = k),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: z.chart(k),
-                    border: Border.all(color: tone == k ? z.text : Colors.transparent, width: 2.5),
-                  ),
-                  child: tone == k ? const Icon(Icons.check_rounded, color: Colors.white, size: 20) : null,
-                ),
+    builder: (ctx) => TextCtrlScope(
+      initial: const ['', ''],
+      builder: (ctx, ctrls) {
+        final ctrl = ctrls[0], loc = ctrls[1];
+        return StatefulBuilder(builder: (ctx, set) {
+          final z = ZColors.of(ctx);
+          return _sheetFrame(ctx, trf('Agenda · {0}', [shortDate(day)]), [
+            TextField(controller: ctrl, autofocus: true, textCapitalization: TextCapitalization.sentences,
+                decoration: _field(ctx, tr('Nama agenda, misalnya Rapat tim'))),
+            const SizedBox(height: 10),
+            TextField(controller: loc, textCapitalization: TextCapitalization.sentences,
+                decoration: _field(ctx, tr('Lokasi (opsional)'))),
+            _sheetLabel(ctx, tr('Mulai')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ZChip(
+                label: time.format(ctx),
+                icon: Icons.schedule_rounded,
+                selected: true,
+                onTap: () async {
+                  final picked = await showTimePicker(context: ctx, initialTime: time);
+                  if (picked != null && ctx.mounted) set(() => time = picked);
+                },
               ),
-            ),
-        ]),
-        _sheetLabel(ctx, tr('Pengingat')),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (m, l) in reminds) ZChip(label: tr(l), selected: remind == m, onTap: () => set(() => remind = m)),
-        ]),
-        _sheetLabel(ctx, tr('Ulangi')),
-        Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final (k, l) in kRepeatOpts) ZChip(label: tr(l), selected: repeat == k, onTap: () => set(() => repeat = k)),
-        ]),
-      ], () async {
-        final title = ctrl.text.trim();
-        if (title.isEmpty) {
-          showZToast(ctx, tr('Isi nama agenda dulu'));
-          return;
-        }
-        final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
-        final reminder = remind >= 0;
-        final (allowed, turnedOn) = reminder ? await enableReminders(store) : (true, false);
-        store.addAgenda(title, at, reminder: reminder, repeat: repeat, tone: tone, loc: loc.text, durMin: dur, remindMin: reminder ? remind : 0);
-        if (ctx.mounted) Navigator.pop(ctx);
-        if (context.mounted) {
-          showZToast(
-              context,
-              !allowed
-                  ? tr('Pengingat tersimpan, tapi notifikasi diblokir. Aktifkan di Pengaturan HP → Aplikasi → Razarsa → Notifikasi.')
-                  : (turnedOn ? tr('Agenda ditambahkan. Pengingat kalender dinyalakan.') : tr('Agenda ditambahkan')));
-        }
-      });
-    }),
+            ]),
+            _sheetLabel(ctx, tr('Durasi')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (m, l) in durs) ZChip(label: tr(l), selected: dur == m, onTap: () => set(() => dur = m)),
+            ]),
+            _sheetLabel(ctx, tr('Warna')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (k, l) in kAgendaTones)
+                Semantics(
+                  button: true,
+                  selected: tone == k,
+                  label: tr(l),
+                  child: GestureDetector(
+                    onTap: () => set(() => tone = k),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: z.chart(k),
+                        border: Border.all(color: tone == k ? z.text : Colors.transparent, width: 2.5),
+                      ),
+                      child: tone == k ? const Icon(Icons.check_rounded, color: Colors.white, size: 20) : null,
+                    ),
+                  ),
+                ),
+            ]),
+            _sheetLabel(ctx, tr('Pengingat')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (m, l) in reminds) ZChip(label: tr(l), selected: remind == m, onTap: () => set(() => remind = m)),
+            ]),
+            _sheetLabel(ctx, tr('Ulangi')),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (k, l) in kRepeatOpts) ZChip(label: tr(l), selected: repeat == k, onTap: () => set(() => repeat = k)),
+            ]),
+          ], () async {
+            if (saving) return;
+            final title = ctrl.text.trim();
+            if (title.isEmpty) {
+              showZToast(ctx, tr('Isi nama agenda dulu'));
+              return;
+            }
+            saving = true;
+            final locText = loc.text;
+            final at = DateTime(day.year, day.month, day.day, time.hour, time.minute);
+            final reminder = remind >= 0;
+            final (allowed, turnedOn) = reminder ? await enableReminders(store) : (true, false);
+            store.addAgenda(title, at, reminder: reminder, repeat: repeat, tone: tone, loc: locText, durMin: dur, remindMin: reminder ? remind : 0);
+            if (ctx.mounted) Navigator.pop(ctx);
+            if (context.mounted) {
+              showZToast(
+                  context,
+                  !allowed
+                      ? tr('Pengingat tersimpan, tapi notifikasi diblokir. Aktifkan di Pengaturan HP → Aplikasi → Razarsa → Notifikasi.')
+                      : (turnedOn ? tr('Agenda ditambahkan. Pengingat kalender dinyalakan.') : tr('Agenda ditambahkan')));
+            }
+          });
+        });
+      },
+    ),
   );
 }

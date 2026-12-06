@@ -308,7 +308,7 @@ class _PinPadState extends State<PinPad> with SingleTickerProviderStateMixin {
   }
 
   Future<void> _bio() async {
-    if (await authenticateBiometric()) _success(widget.onBiometricOk);
+    if (await authenticateBiometric() && mounted) _success(widget.onBiometricOk);
   }
 
   /// Titik hijau + "Terbuka", lalu lanjut. Tanpa [PinPad.onUnlocked] langsung lanjut.

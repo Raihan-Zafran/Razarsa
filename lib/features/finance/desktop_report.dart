@@ -33,9 +33,9 @@ class _DesktopReportState extends State<DesktopReport> {
     final z = ZColors.of(context);
     final today = dayOnly(DateTime.now());
     final (pFrom, pTo) = store.periodRange();
-    final from = _days == 0 ? pFrom : today.subtract(Duration(days: _days - 1));
-    final to = _days == 0 ? pTo : today.add(const Duration(days: 1));
-    final n = (today.difference(from).inDays + 1).clamp(1, 62);
+    final from = _days == 0 ? pFrom : addDays(today, -(_days - 1));
+    final to = _days == 0 ? pTo : addDays(today, 1);
+    final n = (calendarDaysBetween(from, today) + 1).clamp(1, 62);
     final flow = store.dailyFlow(n);
     final inRange = store.txns.where((t) {
       final d = dayOnly(t.at);
@@ -125,7 +125,7 @@ class _DesktopReportState extends State<DesktopReport> {
         ]),
         const SizedBox(height: 20),
         DCols(minChild: 380, flex: const [2, 1], children: [
-          FlowChartCard(flow: flow, desktop: true),
+          FlowChartCard(flow: flow, desktop: true, hidden: store.hideBalance),
           _Composition(parts: [for (final e in byCat) (store.category(e.key).label, e.value, z.chart(store.category(e.key).tone))], total: total, hidden: store.hideBalance),
         ]),
         const SizedBox(height: 20),

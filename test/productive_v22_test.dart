@@ -142,7 +142,7 @@ void main() {
       expect(q.apply(s).map((t) => t.title), ['Bayar listrik']);
       expect(q.counts(s), {'all': 3, 'open': 2, 'today': 0, 'late': 0, 'done': 1});
       final groups = TaskQuery().groups(s, TaskQuery().apply(s));
-      expect(groups.map((g) => g.$1), ['tomorrow', 'week', 'done'].where((k) => groups.any((g) => g.$1 == k)).toList());
+      expect(groups.map((g) => g.$1), ['tomorrow', 'week', 'later', 'done'].where((k) => groups.any((g) => g.$1 == k)).toList());
       expect(groups.last.$1, 'done');
     });
   });
@@ -184,6 +184,8 @@ void main() {
   });
 
   group('Tampilan', () {
+    setUpAll(loadAppFonts);
+
     Future<void> show(WidgetTester t, AppStore s, Widget home, {double w = 390, double h = 844}) async {
       t.view.physicalSize = Size(w * 2, h * 2);
       t.view.devicePixelRatio = 2;
@@ -193,10 +195,9 @@ void main() {
     }
 
     testWidgets('HP: Tugas dikelompokkan, detail mengubah prioritas dan menambah sub-tugas', (t) async {
-      await loadAppFonts();
       final s = await newStore();
       final today = dayOnly(DateTime.now());
-      s.addTodo('Susun laporan', cat: 'Kerja', tone: 'orange', due: today.add(const Duration(days: 1)));
+      s.addTodo('Susun laporan', cat: 'Kerja', tone: 'orange', due: addDays(today, 1));
       await show(t, s, const TodoPage());
       expect(find.text('Besok'), findsWidgets);
       await t.tap(find.text('Susun laporan'));
@@ -213,10 +214,9 @@ void main() {
     });
 
     testWidgets('Windows: klik tugas membuka panel detail; Papan menampilkan tiga kolom', (t) async {
-      await loadAppFonts();
       final s = await newStore();
       final today = dayOnly(DateTime.now());
-      s.addTodo('Susun laporan', cat: 'Kerja', tone: 'orange', due: today.add(const Duration(days: 1)), pri: 'tinggi');
+      s.addTodo('Susun laporan', cat: 'Kerja', tone: 'orange', due: addDays(today, 1), pri: 'tinggi');
       final d = s.addTodo('Olahraga', cat: 'Sehat', tone: 'pink', due: today);
       s.toggleTodo(d.id);
       await show(t, s, const TodoPage(), w: 1440, h: 900);
@@ -233,9 +233,8 @@ void main() {
     });
 
     testWidgets('menutup detail tugas saat catatan masih diketik: tersimpan, tanpa galat', (t) async {
-      await loadAppFonts();
       final s = await newStore();
-      s.addTodo('Susun laporan', cat: 'Kerja', tone: 'orange', due: dayOnly(DateTime.now()).add(const Duration(days: 1)));
+      s.addTodo('Susun laporan', cat: 'Kerja', tone: 'orange', due: addDays(dayOnly(DateTime.now()), 1));
       await show(t, s, const TodoPage());
       await t.tap(find.text('Susun laporan'));
       await t.pumpAndSettle();
@@ -248,7 +247,6 @@ void main() {
     });
 
     testWidgets('HP: Kalender tampilan Agenda dan saring warna', (t) async {
-      await loadAppFonts();
       final s = await newStore();
       final today = dayOnly(DateTime.now());
       s.addAgenda('Rapat tim', today.add(const Duration(hours: 10)), tone: 'blue', loc: 'Ruang meeting');

@@ -305,8 +305,8 @@ class _Detail extends StatelessWidget {
           decoration: BoxDecoration(border: Border(bottom: BorderSide(color: z.divider))),
           child: Row(children: [
             Text(l, style: TextStyle(fontSize: 13, color: z.muted)),
-            const Spacer(),
-            v,
+            const SizedBox(width: 12),
+            Expanded(child: Align(alignment: Alignment.centerRight, child: v)),
           ]),
         );
     final val = const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700);
@@ -326,14 +326,14 @@ class _Detail extends StatelessWidget {
         Text(store.hideBalance ? rpHidden : rpSigned(t.amount),
             style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.8, color: t.isExpense ? z.text : z.accentText)),
         const SizedBox(height: 8),
-        line(tr('Tanggal'), Text(_DesktopTransactionsState._dateKey(t.at), style: val)),
-        line(tr('Jam'), Text(timeLabel(t.at), style: val)),
+        line(tr('Tanggal'), Text(_DesktopTransactionsState._dateKey(t.at), maxLines: 1, overflow: TextOverflow.ellipsis, style: val)),
+        line(tr('Jam'), Text(timeLabel(t.at), maxLines: 1, overflow: TextOverflow.ellipsis, style: val)),
         line(tr('Sumber'), Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(walletIcon(store.walletById(t.wallet)?.type ?? 'cash'), size: 16, color: z.text2),
           const SizedBox(width: 6),
-          Text(store.walletName(t.wallet), style: val),
+          Flexible(child: Text(store.walletName(t.wallet), maxLines: 1, overflow: TextOverflow.ellipsis, style: val)),
         ])),
-        line(tr('Jenis'), Text(t.isExpense ? tr('Pengeluaran') : tr('Pemasukan'), style: val)),
+        line(tr('Jenis'), Text(t.isExpense ? tr('Pengeluaran') : tr('Pemasukan'), maxLines: 1, overflow: TextOverflow.ellipsis, style: val)),
         const SizedBox(height: 16),
         Row(children: [
           Expanded(

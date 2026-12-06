@@ -137,10 +137,10 @@ class Todo {
     if (isOverdue(n)) return 'late';
     final today = DateTime(n.year, n.month, n.day);
     final day = DateTime(d.year, d.month, d.day);
-    final diff = day.difference(today).inDays;
+    final diff = DateTime.utc(day.year, day.month, day.day).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
     if (diff <= 0) return 'today';
     if (diff == 1) return 'tomorrow';
-    final weekEnd = today.add(Duration(days: mondayFirst ? 7 - today.weekday : 6 - today.weekday % 7));
+    final weekEnd = DateTime(today.year, today.month, today.day + (mondayFirst ? 7 - today.weekday : 6 - today.weekday % 7));
     if (!day.isAfter(weekEnd)) return 'week';
     return 'later';
   }

@@ -106,7 +106,7 @@ class ProdHomePage extends StatelessWidget {
           SectionTitle(tr('Catatan Disematkan')),
           const SizedBox(height: 10),
           SizedBox(
-            height: 120,
+            height: scaledHeight(context, 152),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               clipBehavior: Clip.none,

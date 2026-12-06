@@ -82,26 +82,27 @@ class _NotesPageState extends State<NotesPage> {
 
   Future<void> _addFolder() async {
     final store = StoreScope.read(context);
-    final ctrl = TextEditingController();
     final name = await showZDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(tr('Folder baru')),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          maxLength: 20,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: tr('Nama folder'), hintText: tr('Misal Kerja, Resep')),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
+      builder: (ctx) => TextCtrlScope(
+        initial: const [''],
+        builder: (ctx, ctrls) => AlertDialog(
+          title: Text(tr('Folder baru')),
+          content: TextField(
+            controller: ctrls[0],
+            autofocus: true,
+            maxLength: 20,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(labelText: tr('Nama folder'), hintText: tr('Misal Kerja, Resep')),
+            onSubmitted: (v) => Navigator.pop(ctx, v),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Batal'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, ctrls[0].text), child: Text(tr('Buat folder'))),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tr('Batal'))),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(tr('Buat folder'))),
-        ],
       ),
     );
-    ctrl.dispose();
     if (name == null || !mounted) return;
     if (name.trim().isEmpty) {
       showZToast(context, tr('Isi nama folder dulu'));
@@ -513,6 +514,8 @@ class _NoteEditorPageState extends State<NoteEditorPage> {
                 }
                 if (!store.updateNote(n, locked: !n.locked)) {
                   showZToast(context, tr('Penyimpanan aman tidak tersedia di HP ini, catatan tidak bisa dikunci'));
+                } else {
+                  NoteLock.close(n.id);
                 }
               },
               icon: Icon(n.locked ? Icons.lock_rounded : Icons.lock_open_rounded, color: n.locked ? z.accentText : z.text),
@@ -640,6 +643,8 @@ class _NoteEditorPanelState extends State<NoteEditorPanel> {
             }
             if (!store.updateNote(n, locked: !n.locked)) {
               showZToast(context, tr('Penyimpanan aman tidak tersedia di HP ini, catatan tidak bisa dikunci'));
+            } else {
+              NoteLock.close(n.id);
             }
           },
           icon: Icon(n.locked ? Icons.lock_rounded : Icons.lock_open_rounded, size: 20, color: n.locked ? z.accentText : z.text2),

@@ -49,8 +49,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _go(_View v) {
+    _doneT?.cancel();
     FocusScope.of(context).unfocus();
     setState(() {
+      _busy = false;
       _view = v;
       _msg = '';
       _showPw = false;
@@ -95,6 +97,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final error = _validate();
     final ok = error == null;
     final name = _name.text.trim().length > 30 ? _name.text.trim().substring(0, 30) : _name.text.trim();
+    final pw = _pw.text;
+    final mail = _email.text.trim();
     FocusScope.of(context).unfocus();
     setState(() {
       _msgOk = ok;
@@ -106,8 +110,8 @@ class _LoginScreenState extends State<LoginScreen> {
     _doneT = Timer(const Duration(milliseconds: 900), () {
       if (!mounted) return;
       // PIN dipasang dulu: begitu masuk, sesi ini sudah terbuka (tidak diminta PIN yang baru dibuat).
-      if (_pw.text.isNotEmpty) store.setPin(_pw.text);
-      store.login(name: name, mail: _email.text.trim());
+      if (pw.isNotEmpty) store.setPin(pw);
+      store.login(name: name, mail: mail);
     });
   }
 

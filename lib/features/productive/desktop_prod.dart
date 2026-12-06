@@ -573,7 +573,7 @@ class _DesktopCalendarState extends State<DesktopCalendar> {
 
   void _shift(int dir) => setState(() {
         if (_view == 'week') {
-          _sel = _sel.add(Duration(days: 7 * dir));
+          _sel = addDays(_sel, 7 * dir);
           _month = DateTime(_sel.year, _sel.month);
         } else {
           _month = DateTime(_month.year, _month.month + dir);
@@ -596,7 +596,7 @@ class _DesktopCalendarState extends State<DesktopCalendar> {
     } else {
       final first = _month;
       final lead = store.weekStartMonday ? first.weekday - 1 : first.weekday % 7;
-      gridStart = first.subtract(Duration(days: lead));
+      gridStart = addDays(first, -lead);
       final days = DateTime(first.year, first.month + 1, 0).day;
       weeks = ((lead + days) / 7).ceil();
     }
@@ -721,7 +721,7 @@ class _DesktopCalendarState extends State<DesktopCalendar> {
     if (_view == 'agenda') {
       final start = _month;
       final end = DateTime(_month.year, _month.month + 1, 0);
-      final days = [for (var d = start; !d.isAfter(end); d = d.add(const Duration(days: 1))) d];
+      final days = [for (var d = start; !d.isAfter(end); d = addDays(d, 1)) d];
       main = DCard(
         title: '${monthLong(_month)} ${_month.year}',
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -742,7 +742,7 @@ class _DesktopCalendarState extends State<DesktopCalendar> {
           const SizedBox(height: 6),
           for (var w = 0; w < weeks; w++)
             IntrinsicHeight(
-              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < 7; i++) Expanded(child: cell(gridStart.add(Duration(days: w * 7 + i))))]),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (var i = 0; i < 7; i++) Expanded(child: cell(addDays(gridStart, w * 7 + i)))]),
             ),
         ]),
       );

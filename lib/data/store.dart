@@ -993,6 +993,7 @@ class AppStore extends ChangeNotifier {
 
       if (keepSafetyCopy && _hasAnyData) unawaited(_writeSafetyCopy());
       final oldAgenda = agenda;
+      final oldTodos = todos;
       final oldBills = recurring.map((r) => r.notifId).toList();
       txns = newTxns;
       wallets = newWallets;
@@ -1008,6 +1009,7 @@ class AppStore extends ChangeNotifier {
       if (newQuick != null) quickItems = newQuick;
       monthlyBudget = newBudget;
       catBudgets = newCatBudgets;
+      budgetAlertSent = '';
       catAlertSent = {};
       monthStartDay = newMonthStart;
       weekStartMonday = newWeekMon;
@@ -1032,6 +1034,12 @@ class AppStore extends ChangeNotifier {
       }
       for (final a in agenda) {
         onAgendaChanged?.call(a);
+      }
+      for (final t in oldTodos) {
+        onTodoChanged?.call(t, removed: true);
+      }
+      for (final t in todos) {
+        onTodoChanged?.call(t);
       }
       onRecurringChanged?.call(cancelIds: oldBills);
       _sortTxns();
@@ -1093,8 +1101,13 @@ class AppStore extends ChangeNotifier {
     goals = [];
     customCats = [];
     monthlyBudget = 5000000;
+    budgetAlertSent = '';
+    catAlertSent = {};
     for (final a in agenda) {
       onAgendaChanged?.call(a, removed: true);
+    }
+    for (final t in todos) {
+      onTodoChanged?.call(t, removed: true);
     }
     todos = [];
     agenda = [];
@@ -1453,7 +1466,7 @@ class AppStore extends ChangeNotifier {
   DateTime weekStart([DateTime? ref]) {
     final d = dayOnly(ref ?? DateTime.now());
     final back = weekStartMonday ? d.weekday - 1 : d.weekday % 7;
-    return d.subtract(Duration(days: back));
+    return DateTime(d.year, d.month, d.day - back);
   }
 
   int _sum(int back, bool expense) {
@@ -1659,11 +1672,11 @@ class AppStore extends ChangeNotifier {
   int get streak {
     final set = activeDays.toSet();
     var d = dayOnly(DateTime.now());
-    if (!set.contains(_dayKey(d))) d = d.subtract(const Duration(days: 1));
+    if (!set.contains(_dayKey(d))) d = DateTime(d.year, d.month, d.day - 1);
     var n = 0;
     while (set.contains(_dayKey(d))) {
       n++;
-      d = d.subtract(const Duration(days: 1));
+      d = DateTime(d.year, d.month, d.day - 1);
     }
     return n;
   }
@@ -1784,7 +1797,8 @@ class AppStore extends ChangeNotifier {
 
   /// Tugas untuk hari ini: bertanggal hari ini, terlambat, atau tanpa tanggal.
   List<Todo> get todayTodos {
-    final end = dayOnly(DateTime.now()).add(const Duration(days: 1));
+    final n = DateTime.now();
+    final end = DateTime(n.year, n.month, n.day + 1);
     return sortedTodos.where((t) => t.due == null || t.due!.isBefore(end)).toList();
   }
 

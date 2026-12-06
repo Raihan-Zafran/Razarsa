@@ -11,11 +11,11 @@ import 'prod_common.dart' show enableReminders;
 /// Pilihan tenggat cepat (kunci, label, tanggal). Tanggal tanpa jam (00.00).
 List<(String, String, DateTime?)> dueChoices(AppStore store, [DateTime? now]) {
   final today = dayOnly(now ?? DateTime.now());
-  final weekEnd = store.weekStart(today).add(const Duration(days: 6));
+  final weekEnd = addDays(store.weekStart(today), 6);
   final monthEnd = DateTime(today.year, today.month + 1, 0);
   return [
     ('today', tr('Hari ini'), today),
-    ('tomorrow', tr('Besok'), today.add(const Duration(days: 1))),
+    ('tomorrow', tr('Besok'), addDays(today, 1)),
     ('week', tr('Minggu ini'), weekEnd),
     ('month', tr('Akhir bulan'), monthEnd),
     ('none', tr('Tanpa tenggat'), null),
@@ -149,13 +149,17 @@ class _TodoDetailState extends State<TodoDetail> {
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
+    final first = DateTime(now.year - 1);
+    final last = DateTime(now.year + 5);
+    final raw = t.due ?? now;
+    final init = raw.isBefore(first) ? first : (raw.isAfter(last) ? last : raw);
     final d = await showDatePicker(
       context: context,
-      initialDate: t.due ?? now,
-      firstDate: DateTime(now.year - 1),
-      lastDate: DateTime(now.year + 5),
+      initialDate: init,
+      firstDate: first,
+      lastDate: last,
     );
-    if (d == null) return;
+    if (d == null || !mounted) return;
     final old = t.due;
     _save(() => t.due = old != null && t.hasTime ? DateTime(d.year, d.month, d.day, old.hour, old.minute) : d);
   }
@@ -163,7 +167,7 @@ class _TodoDetailState extends State<TodoDetail> {
   Future<void> _pickTime() async {
     final base = t.due ?? dayOnly(DateTime.now());
     final picked = await showTimePicker(context: context, initialTime: t.hasTime ? TimeOfDay.fromDateTime(base) : const TimeOfDay(hour: 9, minute: 0));
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     _save(() => t.due = DateTime(base.year, base.month, base.day, picked.hour, picked.minute));
   }
 

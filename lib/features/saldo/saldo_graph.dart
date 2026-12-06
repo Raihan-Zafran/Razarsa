@@ -126,9 +126,12 @@ class SaldoGraphState extends State<SaldoGraph> with SingleTickerProviderStateMi
       return;
     }
     sim = GraphSim.build(widget.data, previous: prev, t: _t);
-    if (selected != null && !sim!.byId.containsKey(selected)) {
-      selected = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) => widget.onSelected?.call(null));
+    if (selected != null) {
+      final next = sim!.byId[selected];
+      if (next == null) selected = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onSelected?.call(next);
+      });
     }
     if (widget.reduceMotion) {
       for (var i = 0; i < 160; i++) {

@@ -28,7 +28,7 @@ class _CalendarPageState extends State<CalendarPage> {
 
   void _shift(int dir) => setState(() {
         if (_view == 'week') {
-          _sel = _sel.add(Duration(days: 7 * dir));
+          _sel = addDays(_sel, 7 * dir);
           _month = DateTime(_sel.year, _sel.month);
         } else {
           _month = DateTime(_month.year, _month.month + dir);
@@ -54,7 +54,7 @@ class _CalendarPageState extends State<CalendarPage> {
     if (_view == 'week') {
       final start = store.weekStart(_sel);
       for (var i = 0; i < 7; i++) {
-        cells.add(start.add(Duration(days: i)));
+        cells.add(addDays(start, i));
       }
     } else if (_view == 'month') {
       final first = _month;
@@ -130,7 +130,7 @@ class _CalendarPageState extends State<CalendarPage> {
       // Agenda 30 hari ke depan, dikelompokkan per tanggal.
       final groups = <(DateTime, List<Agenda>)>[];
       for (var i = 0; i < 30; i++) {
-        final d = today.add(Duration(days: i));
+        final d = addDays(today, i);
         final evs = _agendaOn(store, d);
         if (evs.isNotEmpty) groups.add((d, evs));
       }

@@ -30,10 +30,15 @@ class _WaterJarState extends State<WaterJar> with TickerProviderStateMixin {
   late final AnimationController _level = AnimationController(vsync: this, duration: const Duration(milliseconds: 2750));
   late final AnimationController _loop = AnimationController(vsync: this, duration: const Duration(seconds: 54));
   late Animation<double> _curve = const AlwaysStoppedAnimation(0);
+  CurvedAnimation? _ownedCurve;
   double _from = 0, _to = 0;
   bool _init = false;
 
-  static double _clamp(double p) => p.isNaN ? 0.02 : p.clamp(0.02, 1.0).toDouble();
+  static double _clamp(double p) {
+    if (p.isNaN) return 0.02;
+    if (p.isInfinite) return p.isNegative ? 0.02 : 1.0;
+    return p.clamp(0.02, 1.0).toDouble();
+  }
 
   @override
   void didChangeDependencies() {
@@ -54,7 +59,9 @@ class _WaterJarState extends State<WaterJar> with TickerProviderStateMixin {
   }
 
   void _bind({bool first = true}) {
-    _curve = CurvedAnimation(parent: _level, curve: first ? const Interval(0.35 / 2.75, 1, curve: Cubic(0.22, 0.8, 0.3, 1)) : const Cubic(0.22, 0.8, 0.3, 1));
+    _ownedCurve?.dispose();
+    _ownedCurve = CurvedAnimation(parent: _level, curve: first ? const Interval(0.35 / 2.75, 1, curve: Cubic(0.22, 0.8, 0.3, 1)) : const Cubic(0.22, 0.8, 0.3, 1));
+    _curve = _ownedCurve!;
   }
 
   @override
@@ -62,18 +69,26 @@ class _WaterJarState extends State<WaterJar> with TickerProviderStateMixin {
     super.didUpdateWidget(old);
     final next = _clamp(widget.progress);
     if (next != _to) {
-      _from = _from + (_to - _from) * _curve.value;
-      _to = next;
-      _level.duration = const Duration(milliseconds: 1200);
-      _bind(first: false);
-      _level
-        ..reset()
-        ..forward();
+      final reduce = MediaQuery.disableAnimationsOf(context);
+      if (reduce) {
+        _from = next;
+        _to = next;
+        _level.value = 1;
+      } else {
+        _from = _from + (_to - _from) * _curve.value;
+        _to = next;
+        _level.duration = const Duration(milliseconds: 1200);
+        _bind(first: false);
+        _level
+          ..reset()
+          ..forward();
+      }
     }
   }
 
   @override
   void dispose() {
+    _ownedCurve?.dispose();
     _level.dispose();
     _loop.dispose();
     super.dispose();
@@ -82,8 +97,9 @@ class _WaterJarState extends State<WaterJar> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final w = widget.width, h = w * 124 / 100;
+    final pct = widget.progress.isFinite ? (widget.progress.clamp(0.0, 1.0) * 100).round() : 0;
     return Semantics(
-      label: '${(widget.progress * 100).round()}%',
+      label: '$pct%',
       child: SizedBox(
         width: w,
         height: h,

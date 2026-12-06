@@ -131,7 +131,7 @@ class _SaldoPageState extends State<SaldoPage> {
               onAddWallet: () => _add(context, store),
             ),
             if (_sel != null)
-              Positioned(left: 14, right: 14, bottom: 8, child: _InfoCard(node: _sel!, store: store, hidden: hidden)),
+              Positioned(left: 14, right: 14, bottom: 8, child: _InfoCard(node: _sel!, data: d, store: store, hidden: hidden)),
           ]),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -227,7 +227,9 @@ class _SaldoPageState extends State<SaldoPage> {
   Widget _desktop(BuildContext context, AppStore store, GraphData d, bool reduce, bool hidden) {
     final z = ZColors.of(context);
     final today = dayOnly(DateTime.now());
-    final (from, to) = _flowDays == 0 ? store.periodRange() : (today.subtract(Duration(days: _flowDays - 1)), today.add(const Duration(days: 1)));
+    final (from, to) = !_flow
+        ? (DateTime(d.year, d.quarter * 3 + 1), DateTime(d.year, d.quarter * 3 + 4))
+        : (_flowDays == 0 ? store.periodRange() : (addDays(today, -(_flowDays - 1)), addDays(today, 1)));
     final inPeriod = store.txns.where((t) {
       final x = dayOnly(t.at);
       return !x.isBefore(from) && x.isBefore(to);
@@ -288,7 +290,7 @@ class _SaldoPageState extends State<SaldoPage> {
                 onManageWallet: (w) => _manage(context, store, w),
                 onAddWallet: () => _add(context, store),
               ),
-              if (_sel != null) Positioned(left: 14, right: 14, bottom: 8, child: _InfoCard(node: _sel!, store: store, hidden: hidden)),
+              if (_sel != null) Positioned(left: 14, right: 14, bottom: 8, child: _InfoCard(node: _sel!, data: d, store: store, hidden: hidden)),
             ]),
           ),
       ]),
@@ -451,9 +453,10 @@ class _Legend extends StatelessWidget {
 }
 
 class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.node, required this.store, required this.hidden});
+  const _InfoCard({required this.node, required this.data, required this.store, required this.hidden});
 
   final GNode node;
+  final GraphData data;
   final AppStore store;
   final bool hidden;
 
@@ -470,7 +473,9 @@ class _InfoCard extends StatelessWidget {
         title = w.name;
         line = '${money(store.walletBalance(w.id))} · ${trf('{0} transaksi', [store.walletTxnCount(w.id)])}';
       case GKind.category:
-        final sum = store.txns.where((t) => node.cat == '_more' ? false : t.cat == node.cat).fold<int>(0, (s, t) => s + t.amount);
+        final sum = node.cat == '_more'
+            ? 0
+            : data.txns.where((n) => n.txn != null && n.txn!.cat == node.cat).fold<int>(0, (s, n) => s + n.txn!.amount);
         icon = node.cat == '_more' ? Icons.more_horiz_rounded : store.category(node.cat).icon;
         title = node.label;
         line = '${trf('{0} transaksi', [node.cnt])}${node.cat == '_more' ? '' : ' · ${hidden ? rpHidden : rpSigned(sum)}'}';

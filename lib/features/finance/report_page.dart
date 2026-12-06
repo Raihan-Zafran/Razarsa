@@ -108,7 +108,8 @@ class _ReportPageState extends State<ReportPage> {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(rp(budget), style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5)),
+            child: Text(store.hideBalance ? rpHidden : rp(budget),
+                style: const TextStyle(fontSize: 29, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.5)),
           ),
           const SizedBox(height: 12),
           ClipRRect(
@@ -125,19 +126,21 @@ class _ReportPageState extends State<ReportPage> {
           ),
           const SizedBox(height: 10),
           Row(children: [
-            Expanded(child: Text(trf('Terpakai {0}', [rp(spentMonth)]), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white))),
-            Text(remain >= 0 ? trf('Sisa {0}', [rp(remain)]) : trf('Lebih {0}', [rp(remain)]),
+            Expanded(child: Text(trf('Terpakai {0}', [store.hideBalance ? rpHidden : rp(spentMonth)]),
+                style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white))),
+            Text(remain >= 0 ? trf('Sisa {0}', [store.hideBalance ? rpHidden : rp(remain)]) : trf('Lebih {0}', [store.hideBalance ? rpHidden : rp(remain)]),
                 style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
           ]),
         ]),
       ),
       const SizedBox(height: 14),
-      FlowChartCard(flow: flow),
+      FlowChartCard(flow: flow, hidden: store.hideBalance),
       const SizedBox(height: 12),
       _CompositionCard(
         key: ValueKey(_period),
         parts: [for (final e in byCat) (store.category(e.key).label, e.value, z.chart(store.category(e.key).tone))],
         total: total,
+        hidden: store.hideBalance,
       ),
       const SizedBox(height: 22),
       SectionTitle(tr('Rincian per Kategori')),
@@ -167,7 +170,7 @@ class _ReportPageState extends State<ReportPage> {
                   ),
                   Text('${(byCat[i].value / total * 100).round()}%  ',
                       style: TextStyle(fontSize: 13, color: z.muted2, fontWeight: FontWeight.w400)),
-                  Text(rp(byCat[i].value),
+                  Text(store.hideBalance ? rpHidden : rp(byCat[i].value),
                       style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
                 ]),
               ),
@@ -199,12 +202,14 @@ double _niceTop(num maxV) {
 /// Kartu "Masuk dan keluar": batang pengeluaran (oranye) dan pemasukan (hijau) 14 hari terakhir,
 /// garis putus-putus rata-rata pengeluaran, dan tooltip saat disentuh.
 class FlowChartCard extends StatefulWidget {
-  const FlowChartCard({super.key, required this.flow, this.desktop = false});
+  const FlowChartCard({super.key, required this.flow, this.desktop = false, this.hidden = false});
 
   final List<({int exp, int inc, int n})> flow;
 
   /// Windows: judul "Masuk dan keluar per hari", legenda di kanan judul, grafik lebih tinggi, tiap hari berlabel.
   final bool desktop;
+
+  final bool hidden;
 
   @override
   State<FlowChartCard> createState() => _FlowChartCardState();
@@ -262,8 +267,8 @@ class _FlowChartCardState extends State<FlowChartCard> {
           const SizedBox(height: 2),
           Text.rich(
             TextSpan(children: [
-              TextSpan(text: tr('14 hari · rata-rata keluar '), style: TextStyle(fontSize: 11.5, color: z.muted2)),
-              TextSpan(text: rpShort(avg), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: z.muted, fontFeatures: const [FontFeature.tabularFigures()])),
+              TextSpan(text: trf('{0} hari · rata-rata keluar ', [n]), style: TextStyle(fontSize: 11.5, color: z.muted2)),
+              TextSpan(text: widget.hidden ? '••••' : rpShort(avg), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: z.muted, fontFeatures: const [FontFeature.tabularFigures()])),
             ]),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -295,7 +300,7 @@ class _FlowChartCardState extends State<FlowChartCard> {
                         Positioned(
                           left: 0,
                           top: -8,
-                          child: Text(i == 0 ? '0' : _axis(top * i / 4),
+                          child: Text(widget.hidden ? '••' : (i == 0 ? '0' : _axis(top * i / 4)),
                               style: TextStyle(fontSize: 10.5, color: z.muted2, fontFeatures: const [FontFeature.tabularFigures()])),
                         ),
                       ]),
@@ -310,7 +315,7 @@ class _FlowChartCardState extends State<FlowChartCard> {
                     Positioned(
                       right: 4,
                       bottom: (avg / top * h).clamp(0, h).toDouble() + 6,
-                      child: Text(trf('Rata-rata {0}', [rpShort(avg)]), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: z.muted)),
+                      child: Text(trf('Rata-rata {0}', [widget.hidden ? '••••' : rpShort(avg)]), style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: z.muted)),
                     ),
                   Positioned(
                     left: axisW,
@@ -358,8 +363,8 @@ class _FlowChartCardState extends State<FlowChartCard> {
                             style: TextStyle(fontSize: 11.5, height: 1.45, color: z.bg),
                             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                               Text('${dayAt(hv).day} ${monthShort(dayAt(hv))}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                              Text('${tr('Keluar')} ${rpShort(f[hv].exp)}'),
-                              Text('${tr('Masuk')} ${rpShort(f[hv].inc)}'),
+                              Text('${tr('Keluar')} ${widget.hidden ? '••••' : rpShort(f[hv].exp)}'),
+                              Text('${tr('Masuk')} ${widget.hidden ? '••••' : rpShort(f[hv].inc)}'),
                               Text(trf('{0} transaksi', [f[hv].n])),
                             ]),
                           ),
@@ -474,10 +479,11 @@ class _DashPainter extends CustomPainter {
 
 /// Kartu "Komposisi": cincin pengeluaran per kategori dengan legenda persentase.
 class _CompositionCard extends StatelessWidget {
-  const _CompositionCard({super.key, required this.parts, required this.total});
+  const _CompositionCard({super.key, required this.parts, required this.total, this.hidden = false});
 
   final List<(String, int, Color)> parts;
   final int total;
+  final bool hidden;
 
   @override
   Widget build(BuildContext context) {
@@ -496,7 +502,7 @@ class _CompositionCard extends StatelessWidget {
               painter: DonutPainter(parts: [for (final p in parts) (p.$2.toDouble(), p.$3)], empty: z.track, progress: v),
               child: Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Text(rpShort(total), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
+                  Text(hidden ? '••••' : rpShort(total), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                   Text(tr('terpakai'), style: TextStyle(fontSize: 11, color: z.muted2)),
                 ]),
               ),
@@ -564,26 +570,46 @@ class DonutPainter extends CustomPainter {
 
 /// Dialog untuk mengubah anggaran bulanan.
 Future<void> editBudget(BuildContext context, AppStore store) async {
-  final ctrl = TextEditingController(text: dots(store.monthlyBudget));
   final value = await showZDialog<int>(
     context: context,
-    builder: (c) => AlertDialog(
-      title: Text(tr('Anggaran bulanan')),
-      content: TextField(
-        controller: ctrl,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(prefixText: '$currencySymbol '),
-      ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('Batal'))),
-        FilledButton(
-          onPressed: () => Navigator.pop(c, int.tryParse(ctrl.text.replaceAll(RegExp(r'\D'), ''))),
-          child: Text(tr('Simpan')),
-        ),
-      ],
-    ),
+    builder: (_) => _BudgetDialog(initial: store.monthlyBudget),
   );
   if (value != null && value > 0) store.setBudget(value);
+}
+
+class _BudgetDialog extends StatefulWidget {
+  const _BudgetDialog({required this.initial});
+  final int initial;
+
+  @override
+  State<_BudgetDialog> createState() => _BudgetDialogState();
+}
+
+class _BudgetDialogState extends State<_BudgetDialog> {
+  late final _ctrl = TextEditingController(text: dots(widget.initial));
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: Text(tr('Anggaran bulanan')),
+        content: TextField(
+          controller: _ctrl,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(12), ThousandsFormatter()],
+          decoration: InputDecoration(prefixText: '$currencySymbol '),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(tr('Batal'))),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, int.tryParse(_ctrl.text.replaceAll(RegExp(r'\D'), ''))),
+            child: Text(tr('Simpan')),
+          ),
+        ],
+      );
 }

@@ -145,6 +145,7 @@ class _DuskImages {
       final stream = AssetImage(path).resolve(ImageConfiguration.empty);
       late ImageStreamListener l;
       l = ImageStreamListener((info, _) {
+        _imgs[key]?.dispose();
         _imgs[key] = info.image.clone();
         rev.value++;
         stream.removeListener(l);

@@ -81,8 +81,9 @@ class GraphData {
     }
     for (final n in txns) {
       final t = n.txn!;
-      b.write('${n.id}|${t.cat}|${t.wallet}|${t.amount};');
+      b.write('${n.id}|${t.cat}|${t.wallet}|${t.amount}|${t.name}|${t.at.millisecondsSinceEpoch};');
     }
+    b.write('#${history.length}');
     return b.toString();
   }
 }

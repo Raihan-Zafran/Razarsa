@@ -259,6 +259,7 @@ const _en = <String, String>{
   'Tidak ketemu. Buat sendiri di bawah.': 'Not found. Create your own below.',
   'Masuk dan keluar': 'Income and expenses',
   '14 hari · rata-rata keluar ': '14 days · avg. spent ',
+  '{0} hari · rata-rata keluar ': '{0} days · avg. spent ',
   'Rata-rata': 'Average',
   'Komposisi': 'Breakdown',
   'Pembagian pengeluaran': 'Spending split',
